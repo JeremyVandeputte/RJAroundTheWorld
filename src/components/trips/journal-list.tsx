@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { TagList } from "@/components/tags/tag-list";
 import { Badge } from "@/components/ui/badge";
-import { CameraIcon, ChevronRightIcon, MapPinIcon, PlayIcon, RouteIcon } from "@/components/ui/icons";
+import { ChevronRightIcon, MapPinIcon, RouteIcon } from "@/components/ui/icons";
 import { UnreadDot } from "@/components/ui/unread-dot";
 import { formatDayHeading, tripDayNumber } from "@/lib/dates";
 import { describePlace } from "@/lib/entry-place";
 import { thumbnailUrl } from "@/lib/media-url";
-import type { EntryPreview } from "@/server/services/entry-previews";
 import type { EntryListItem } from "@/server/services/entries";
 
 type JournalListProps = {
@@ -17,7 +16,6 @@ type JournalListProps = {
   query: string;
   unread: Set<number>;
   covers: Map<number, { publicId: string }>;
-  previews: Map<number, EntryPreview>;
 };
 
 /**
@@ -25,7 +23,7 @@ type JournalListProps = {
  * stop per day ("Jour 12 · jeudi 12 novembre"), and under it a card per entry
  * with its photo, title, place and tags.
  */
-export function JournalList({ trip, entries, query, unread, covers, previews }: JournalListProps) {
+export function JournalList({ trip, entries, query, unread, covers }: JournalListProps) {
   const days: { date: string; entries: EntryListItem[] }[] = [];
   for (const entry of entries) {
     const last = days.at(-1);
@@ -55,7 +53,6 @@ export function JournalList({ trip, entries, query, unread, covers, previews }: 
                     entry={entry}
                     isUnread={unread.has(entry.id)}
                     cover={covers.get(entry.id) ?? null}
-                    preview={previews.get(entry.id) ?? null}
                   />
                 </li>
               ))}
@@ -72,18 +69,14 @@ function EntryCard({
   entry,
   isUnread,
   cover,
-  preview,
 }: {
   href: string;
   entry: EntryListItem;
   isUnread: boolean;
   cover: { publicId: string } | null;
-  preview: EntryPreview | null;
 }) {
   const place = describePlace(entry);
   const isDraft = entry.status === "draft";
-  const photos = preview?.photos ?? 0;
-  const videos = preview?.videos ?? 0;
 
   return (
     <Link
@@ -109,24 +102,6 @@ function EntryCard({
             {place?.kind === "route" ? <RouteIcon className="size-8 text-accent/70" /> : <MapPinIcon className="size-8 text-accent/70" />}
           </span>
         )}
-        {photos > 1 || videos > 0 ? (
-          <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[11px] leading-none font-medium text-white">
-            {photos > 0 ? (
-              <>
-                <CameraIcon className="size-3" />
-                <span className="sr-only">Photos : </span>
-                {photos}
-              </>
-            ) : null}
-            {videos > 0 ? (
-              <>
-                <PlayIcon className={`size-3 ${photos > 0 ? "ml-0.5" : ""}`} />
-                <span className="sr-only">Vidéos : </span>
-                {videos}
-              </>
-            ) : null}
-          </span>
-        ) : null}
       </span>
 
       <span className="flex min-w-0 flex-1 flex-col py-0.5">

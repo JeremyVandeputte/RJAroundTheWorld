@@ -14,7 +14,6 @@ import { getDb } from "@/server/db/client";
 import { loadTrip } from "@/server/page-data";
 import { canCreateEntry, canEditTrip, canExportTrip } from "@/server/permissions";
 import { listEntries, listTripFilterOptions } from "@/server/services/entries";
-import { listEntryPreviews } from "@/server/services/entry-previews";
 import { listCoverPhotos, listTripCovers } from "@/server/services/media";
 import { unreadEntryIds } from "@/server/services/reads";
 
@@ -140,7 +139,6 @@ export default async function TripPage({ params, searchParams }: TripPageProps) 
             query={filtersToQuery(filters)}
             unread={unread}
             covers={covers}
-            previews={listEntryPreviews(getDb(), entries.map((entry) => entry.id))}
           />
         )}
       </section>
