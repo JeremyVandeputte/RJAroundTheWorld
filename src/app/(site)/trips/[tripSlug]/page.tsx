@@ -143,10 +143,21 @@ export default async function TripPage({ params, searchParams }: TripPageProps) 
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-muted">{formatDate(entry.date)}</span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-2">
-                      {unread.has(entry.id) ? <UnreadDot /> : null}
-                      <span className="font-semibold">{entry.title}</span>
-                      {entry.status === "draft" ? <Badge tone="warning">Brouillon</Badge> : null}
+                    {/* The dot stays at the start of the title: a long title wraps under itself, not away from it. */}
+                    <span className="mt-0.5 flex items-start gap-2">
+                      {unread.has(entry.id) ? (
+                        <span className="flex h-6 shrink-0 items-center">
+                          <UnreadDot />
+                        </span>
+                      ) : null}
+                      <span className="min-w-0 break-words">
+                        <span className="font-semibold">{entry.title}</span>
+                        {entry.status === "draft" ? (
+                          <span className="ml-2 inline-block align-middle">
+                            <Badge tone="warning">Brouillon</Badge>
+                          </span>
+                        ) : null}
+                      </span>
                     </span>
                     <EntryPlaceLine entry={entry} />
                     {entry.tags.length > 0 ? (
