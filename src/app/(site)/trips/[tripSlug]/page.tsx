@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TagList } from "@/components/tags/tag-list";
+import { JournalList } from "@/components/trips/journal-list";
 import { TripFiltersForm } from "@/components/trips/trip-filters";
 import { Badge } from "@/components/ui/badge";
-import { UnreadDot } from "@/components/ui/unread-dot";
-import { DownloadIcon, MapIcon, MapPinIcon, PencilIcon, PlusIcon, RouteIcon, SortIcon } from "@/components/ui/icons";
+import { ExpandableText } from "@/components/ui/expandable-text";
+import { DownloadIcon, MapIcon, PencilIcon, PlusIcon, SortIcon } from "@/components/ui/icons";
 import { LinkButton } from "@/components/ui/link-button";
-import { formatDate, formatDateRange } from "@/lib/dates";
-import { describePlace, type EntryPlace } from "@/lib/entry-place";
-import { mediaUrl, thumbnailUrl } from "@/lib/media-url";
+import { formatDateRange } from "@/lib/dates";
+import { mediaUrl } from "@/lib/media-url";
 import { filtersToQuery, hasActiveFilters, parseTripFilters } from "@/lib/trip-filters";
 import { getDb } from "@/server/db/client";
 import { loadTrip } from "@/server/page-data";
 import { canCreateEntry, canEditTrip, canExportTrip } from "@/server/permissions";
 import { listEntries, listTripFilterOptions } from "@/server/services/entries";
+import { listEntryPreviews } from "@/server/services/entry-previews";
 import { listCoverPhotos, listTripCovers } from "@/server/services/media";
 import { unreadEntryIds } from "@/server/services/reads";
 
@@ -68,7 +68,8 @@ export default async function TripPage({ params, searchParams }: TripPageProps) 
           {!trip.isVisible ? <Badge tone="warning">Non visible</Badge> : null}
         </div>
         <p className="mt-1 text-sm text-muted">{formatDateRange(trip.startDate, trip.endDate)}</p>
-        {trip.description ? <p className="mt-3 whitespace-pre-line">{trip.description}</p> : null}
+        {/* Three lines, then "Voir plus": the journal stays close to the top. */}
+        {trip.description ? <ExpandableText text={trip.description} lines={3} className="mt-3" /> : null}
       </div>
 
       {/* Everyday actions first, as large buttons; managing the trip apart, below. */}
@@ -133,71 +134,16 @@ export default async function TripPage({ params, searchParams }: TripPageProps) 
         ) : entries.length === 0 ? (
           <p className="mt-2 text-muted">Aucune entrée pour le moment.</p>
         ) : (
-          <ul className="mt-3 space-y-3">
-            {entries.map((entry) => (
-              <li key={entry.id}>
-                <Link
-                  // The filters go along, so the entry's previous/next links stay within them.
-                  href={`/trips/${trip.slug}/entries/${entry.id}${filtersToQuery(filters)}`}
-                  className="flex items-center gap-3 rounded-md border border-line bg-white px-4 py-3 hover:border-accent/50"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-muted">{formatDate(entry.date)}</span>
-                    {/* The dot stays at the start of the title: a long title wraps under itself, not away from it. */}
-                    <span className="mt-0.5 flex items-start gap-2">
-                      {unread.has(entry.id) ? (
-                        <span className="flex h-6 shrink-0 items-center">
-                          <UnreadDot />
-                        </span>
-                      ) : null}
-                      <span className="min-w-0 break-words">
-                        <span className="font-semibold">{entry.title}</span>
-                        {entry.status === "draft" ? (
-                          <span className="ml-2 inline-block align-middle">
-                            <Badge tone="warning">Brouillon</Badge>
-                          </span>
-                        ) : null}
-                      </span>
-                    </span>
-                    <EntryPlaceLine entry={entry} />
-                    {entry.tags.length > 0 ? (
-                      <span className="mt-1.5 block">
-                        <TagList tags={entry.tags} small />
-                      </span>
-                    ) : null}
-                  </span>
-                  {covers.has(entry.id) ? (
-                    <img
-                      src={thumbnailUrl(covers.get(entry.id)!.publicId)}
-                      alt=""
-                      width={64}
-                      height={64}
-                      loading="lazy"
-                      decoding="async"
-                      className="size-16 shrink-0 rounded-md object-cover"
-                    />
-                  ) : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <JournalList
+            trip={trip}
+            entries={entries}
+            query={filtersToQuery(filters)}
+            unread={unread}
+            covers={covers}
+            previews={listEntryPreviews(getDb(), entries.map((entry) => entry.id))}
+          />
         )}
       </section>
     </div>
-  );
-}
-
-/** Where the entry happened, in the list: place, or route "A → B". Nothing for a draft without a place. */
-function EntryPlaceLine({ entry }: { entry: EntryPlace }) {
-  const place = describePlace(entry);
-  if (!place) return null;
-  return (
-    <span className="mt-0.5 flex items-start gap-1.5 text-sm text-muted">
-      {place.kind === "route" ? <RouteIcon className="mt-px size-4 text-accent" /> : <MapPinIcon className="mt-px size-4 text-accent" />}
-      <span className="min-w-0 break-words">
-        <span className="sr-only">{place.kind === "route" ? "Trajet : " : "Lieu : "}</span>
-        {place.text}
-      </span>
-    </span>
   );
 }

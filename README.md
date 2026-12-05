@@ -134,7 +134,8 @@ Tout ce qui concerne les entrées ne vaut que dans les voyages que la personne p
 - Seuls l'auteur du voyage (s'il a toujours Gérer les voyages) et le superuser peuvent le modifier, changer sa visibilité ou le supprimer. La suppression emporte toutes ses entrées, y compris celles écrites par d'autres, avec leurs photos et vidéos.
 - Si le compte de l'auteur est supprimé, le voyage reste et seul le superuser peut le gérer.
 - L'adresse d'un voyage est construite à partir de son titre à la création et ne change plus ensuite.
-- **Description** (facultative) : sans limite de longueur ; affichée en entier sur l'accueil et en tête du journal, retours à la ligne conservés.
+- **Description** (facultative) : sans limite de longueur, retours à la ligne conservés. Une description longue est repliée, avec « Voir plus » pour lire la suite : 6 lignes sur l'accueil, 3 en tête du journal.
+- **Journal** : les entrées sont regroupées par jour sur une frise (« Jour 12 · jeudi 12 novembre », numéroté depuis le premier jour du voyage). Chaque carte montre la miniature de l'entrée (avec le nombre de photos et de vidéos quand il y en a plusieurs), son titre, son lieu ou son trajet et ses tags ; un brouillon a une bordure en pointillés.
 
 ### Entrées
 

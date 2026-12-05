@@ -35,3 +35,22 @@ export function formatShortDate(value: string): string {
   const date = toUtcDate(value);
   return date ? shortFormat.format(date) : value;
 }
+
+const dayHeadingFormat = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+/** "2026-11-12" becomes "jeudi 12 novembre": heading of a day in a trip's journal. */
+export function formatDayHeading(value: string): string {
+  const date = toUtcDate(value);
+  return date ? dayHeadingFormat.format(date) : value;
+}
+
+/**
+ * Number of a day in a trip: 1 on its first day. Null outside the trip's dates
+ * (an entry may be dated before the departure or after the return).
+ */
+export function tripDayNumber(tripStart: string, tripEnd: string, day: string): number | null {
+  const start = toUtcDate(tripStart);
+  const date = toUtcDate(day);
+  if (!start || !date || day < tripStart || day > tripEnd) return null;
+  return Math.round((date.getTime() - start.getTime()) / 86_400_000) + 1;
+}
