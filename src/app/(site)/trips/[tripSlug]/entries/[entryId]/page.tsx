@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChartIcon, MapPinIcon, PencilIcon, RouteIcon, UsersIcon } from "@/components/ui/icons";
 import { LinkButton } from "@/components/ui/link-button";
 import { formatDate } from "@/lib/dates";
+import { describePlace } from "@/lib/entry-place";
 import { getDb } from "@/server/db/client";
 import { loadEntry } from "@/server/page-data";
 import { canEditEntry, canManageJournal } from "@/server/permissions";
@@ -33,10 +34,6 @@ export async function generateMetadata({ params }: EntryPageProps): Promise<Meta
 const fact = "mt-1.5 flex items-start gap-2 text-sm text-muted";
 const factIcon = "mt-px size-[18px] text-accent";
 
-function placeLabel(name: string | null, fallback: string): string {
-  return name?.trim() || fallback;
-}
-
 export default async function EntryPage({ params, searchParams }: EntryPageProps) {
   const { tripSlug, entryId } = await params;
   const { viewer, trip, detail } = await loadEntry(tripSlug, entryId);
@@ -48,8 +45,12 @@ export default async function EntryPage({ params, searchParams }: EntryPageProps
   const canEdit = canEditEntry(viewer, trip, entry);
   // Who read it: for the people who run the journal, once published.
   const showReads = canManageJournal(viewer) && entry.status === "published";
-  const hasPointA = entry.pointALat !== null;
-  const hasPointB = entry.pointBLat !== null;
+  const place = describePlace({
+    hasPointA: entry.pointALat !== null,
+    hasPointB: entry.pointBLat !== null,
+    pointAName: entry.pointAName,
+    pointBName: entry.pointBName,
+  });
 
   return (
     <article className="space-y-6">
@@ -64,15 +65,13 @@ export default async function EntryPage({ params, searchParams }: EntryPageProps
           {!trip.isVisible ? <Badge tone="warning">Voyage non visible</Badge> : null}
         </div>
         <p className="mt-1 text-sm text-muted">par {author.displayName}</p>
-        {hasPointA ? (
+        {place ? (
           <p className={fact}>
-            {hasPointB ? <RouteIcon className={factIcon} /> : <MapPinIcon className={factIcon} />}
+            {place.kind === "route" ? <RouteIcon className={factIcon} /> : <MapPinIcon className={factIcon} />}
             <span>
               {/* The icon says it on screen; screen readers get the word. */}
-              <span className="sr-only">{hasPointB ? "Trajet : " : "Lieu : "}</span>
-              {hasPointB
-                ? `${placeLabel(entry.pointAName, "point A")} → ${placeLabel(entry.pointBName, "point B")}`
-                : placeLabel(entry.pointAName, "indiqué sur la carte")}
+              <span className="sr-only">{place.kind === "route" ? "Trajet : " : "Lieu : "}</span>
+              {place.text}
             </span>
           </p>
         ) : null}

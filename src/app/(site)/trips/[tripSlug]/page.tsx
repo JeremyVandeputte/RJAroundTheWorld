@@ -5,9 +5,10 @@ import { TagList } from "@/components/tags/tag-list";
 import { TripFiltersForm } from "@/components/trips/trip-filters";
 import { Badge } from "@/components/ui/badge";
 import { UnreadDot } from "@/components/ui/unread-dot";
-import { DownloadIcon, MapIcon, PencilIcon, PlusIcon, SortIcon } from "@/components/ui/icons";
+import { DownloadIcon, MapIcon, MapPinIcon, PencilIcon, PlusIcon, RouteIcon, SortIcon } from "@/components/ui/icons";
 import { LinkButton } from "@/components/ui/link-button";
 import { formatDate, formatDateRange } from "@/lib/dates";
+import { describePlace, type EntryPlace } from "@/lib/entry-place";
 import { mediaUrl, thumbnailUrl } from "@/lib/media-url";
 import { filtersToQuery, hasActiveFilters, parseTripFilters } from "@/lib/trip-filters";
 import { getDb } from "@/server/db/client";
@@ -147,7 +148,7 @@ export default async function TripPage({ params, searchParams }: TripPageProps) 
                       <span className="font-semibold">{entry.title}</span>
                       {entry.status === "draft" ? <Badge tone="warning">Brouillon</Badge> : null}
                     </span>
-                    <span className="mt-0.5 block text-sm text-muted">par {entry.authorName}</span>
+                    <EntryPlaceLine entry={entry} />
                     {entry.tags.length > 0 ? (
                       <span className="mt-1.5 block">
                         <TagList tags={entry.tags} small />
@@ -172,5 +173,20 @@ export default async function TripPage({ params, searchParams }: TripPageProps) 
         )}
       </section>
     </div>
+  );
+}
+
+/** Where the entry happened, in the list: place, or route "A → B". Nothing for a draft without a place. */
+function EntryPlaceLine({ entry }: { entry: EntryPlace }) {
+  const place = describePlace(entry);
+  if (!place) return null;
+  return (
+    <span className="mt-0.5 flex items-start gap-1.5 text-sm text-muted">
+      {place.kind === "route" ? <RouteIcon className="mt-px size-4 text-accent" /> : <MapPinIcon className="mt-px size-4 text-accent" />}
+      <span className="min-w-0 break-words">
+        <span className="sr-only">{place.kind === "route" ? "Trajet : " : "Lieu : "}</span>
+        {place.text}
+      </span>
+    </span>
   );
 }

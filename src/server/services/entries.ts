@@ -54,7 +54,12 @@ export type EntryIssue =
   | "invalid_tags"
   | "invalid_tag_name";
 
-export type EntryListItem = Pick<Entry, "id" | "date" | "title" | "status" | "authorId"> & { authorName: string; tags: Tag[] };
+export type EntryListItem = Pick<Entry, "id" | "date" | "title" | "status" | "authorId" | "pointAName" | "pointBName"> & {
+  authorName: string;
+  hasPointA: boolean;
+  hasPointB: boolean;
+  tags: Tag[];
+};
 export type EntryDetail = { entry: Entry; author: Person; people: Person[]; tags: Tag[] };
 
 /** Journal order: most recent day first, and within a day the latest position first. */
@@ -73,6 +78,10 @@ export function listEntries(db: Db, actor: Actor, trip: Trip, filters: TripFilte
       status: entries.status,
       authorId: entries.authorId,
       authorName: users.displayName,
+      pointAName: entries.pointAName,
+      pointBName: entries.pointBName,
+      hasPointA: sql<boolean>`${entries.pointALat} is not null`.mapWith(Boolean),
+      hasPointB: sql<boolean>`${entries.pointBLat} is not null`.mapWith(Boolean),
     })
     .from(entries)
     .innerJoin(users, eq(users.id, entries.authorId))
