@@ -9,6 +9,7 @@ import { getDb } from "@/server/db/client";
 import { schedulePushDispatch } from "@/server/push/dispatch";
 import { removeEntryDirs, removeTripDir } from "@/server/media/storage";
 import { createTrip, deleteTrip, updateTrip, type TripInput } from "@/server/services/trips";
+import { setTripTravelers } from "@/server/services/travelers";
 import { formBoolean, formId, formString, type FormState } from "./form-state";
 
 function readTripInput(formData: FormData): TripInput {
@@ -49,4 +50,23 @@ export async function deleteTripAction(_previous: FormState, formData: FormData)
 
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+/** "Voyageurs" on the trip's edit page: the people who can be identified in its entries. */
+export async function saveTravelersAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const tripId = formId(formData, "tripId");
+  if (tripId === null) return { error: messages.trip.trip_not_found };
+  const userIds = formData
+    .getAll("travelers")
+    .filter((value): value is string => typeof value === "string" && /^[1-9]\d{0,14}$/.test(value))
+    .map(Number);
+  const result = setTripTravelers(getDb(), await getCurrentUser(), tripId, userIds);
+  if (!result.ok) return { error: result.reason === "invalid_people" ? messages.trip.invalid_travelers : messages.trip[result.reason] };
+  revalidatePath("/", "layout");
+  return {
+    success:
+      result.count === 0
+        ? "Liste vidée : toutes les personnes sont de nouveau proposées dans les entrées."
+        : `${result.count} voyageur${result.count > 1 ? "s" : ""} enregistré${result.count > 1 ? "s" : ""}.`,
+  };
 }

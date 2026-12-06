@@ -92,6 +92,13 @@
       "when": 1795220421679,
       "tag": "0012_push_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796585183115,
+      "tag": "0013_trip_travelers",
+      "breakpoints": true
     }
   ]
 }

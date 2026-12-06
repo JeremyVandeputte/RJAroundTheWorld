@@ -8,6 +8,7 @@ import { loadTrip } from "@/server/page-data";
 import { canCreateEntry } from "@/server/permissions";
 import { listTaggableUsers, listTripMapEntries } from "@/server/services/entries";
 import { listTags } from "@/server/services/tags";
+import { tripTravelerIds } from "@/server/services/travelers";
 
 export const metadata: Metadata = { title: "Nouvelle entrée" };
 
@@ -24,7 +25,8 @@ export default async function NewEntryPage({ params }: { params: Promise<{ tripS
         tripId={trip.id}
         defaults={EMPTY_ENTRY_VALUES}
         draftKey={draftKey(viewer.id, trip.id, null)}
-        people={listTaggableUsers(getDb(), viewer)}
+        people={listTaggableUsers(getDb(), viewer, trip)}
+        peopleAreTravelers={tripTravelerIds(getDb(), trip.id).length > 0}
         tripPoints={listTripMapEntries(getDb(), viewer, trip).map((entry) => entry.pointA)}
         tags={listTags(getDb(), viewer)}
       />

@@ -285,6 +285,25 @@ export const pushSubscriptions = sqliteTable(
   (t) => [index("push_subscriptions_user_idx").on(t.userId), index("push_subscriptions_session_idx").on(t.sessionId)],
 );
 
+/**
+ * People who take part in a trip, chosen by those who can modify it: only
+ * they are offered when identifying people in its entries. A trip without
+ * any offers every account, as before the list existed.
+ */
+export const tripTravelers = sqliteTable(
+  "trip_travelers",
+  {
+    tripId: integer("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    addedAt: integer("added_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tripId, t.userId] }), index("trip_travelers_user_idx").on(t.userId)],
+);
+
 /** Site-wide settings, one row per key (for instance the version of the site photo). */
 export const siteSettings = sqliteTable("site_settings", {
   key: text("key").primaryKey(),

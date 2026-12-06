@@ -327,12 +327,12 @@ describe("identified people", () => {
 
   it("can only be picked by people allowed to write", () => {
     insertUser(db, "ancien", { isActive: false });
-    expect(listTaggableUsers(db, null)).toEqual([]);
-    expect(listTaggableUsers(db, cast.guest)).toEqual([]);
-    const names = listTaggableUsers(db, cast.publisher).map((person) => person.displayName);
+    expect(listTaggableUsers(db, null, visibleTrip)).toEqual([]);
+    expect(listTaggableUsers(db, cast.guest, visibleTrip)).toEqual([]);
+    const names = listTaggableUsers(db, cast.publisher, visibleTrip).map((person) => person.displayName);
     expect(names).toEqual(["admin", "chloe", "lucie", "marie", "paul", "romane"]);
     // Only the id and the display name are exposed.
-    expect(Object.keys(listTaggableUsers(db, cast.superuser)[0] ?? {})).toEqual(["id", "displayName"]);
+    expect(Object.keys(listTaggableUsers(db, cast.superuser, visibleTrip)[0] ?? {})).toEqual(["id", "displayName"]);
   });
 
   it("shows the author's display name with the entry", () => {

@@ -25,6 +25,8 @@ export type EntryFormProps = {
   draftKey: string;
   /** Accounts that can be identified in the entry. */
   people: { id: number; displayName: string }[];
+  /** The people offered are the trip's travellers (not every account). */
+  peopleAreTravelers?: boolean;
   /** Places already used in this trip: where the map opens for an entry without a place. */
   tripPoints: { lat: number; lng: number }[];
   /** Every existing tag. */
@@ -37,7 +39,7 @@ function today(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-export function EntryForm({ tripId, entry, defaults, draftKey, people, tripPoints, tags }: EntryFormProps) {
+export function EntryForm({ tripId, entry, defaults, draftKey, people, peopleAreTravelers = false, tripPoints, tags }: EntryFormProps) {
   const form = useRef<HTMLFormElement>(null);
   // Positions of the entry's photos (edit page only).
   const photoPositions = usePhotoPositions()?.positions;
@@ -115,7 +117,9 @@ export function EntryForm({ tripId, entry, defaults, draftKey, people, tripPoint
       {people.length > 0 ? (
         <fieldset>
           <legend className="text-sm font-medium">Personnes identifiées</legend>
-          <p className="text-sm text-muted">Au moins une personne est nécessaire pour publier.</p>
+          <p className="text-sm text-muted">
+            {peopleAreTravelers ? "Parmi les voyageurs de ce voyage. " : ""}Au moins une personne est nécessaire pour publier.
+          </p>
           <div className="mt-1 grid grid-cols-1 sm:grid-cols-2">
             {people.map((person) => (
               <label key={person.id} className="flex min-h-11 cursor-pointer items-center gap-3">

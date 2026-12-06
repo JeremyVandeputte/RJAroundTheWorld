@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteTripForm } from "@/components/trips/delete-trip-form";
 import { TripCoverManager } from "@/components/trips/trip-cover-manager";
+import { TravelersForm } from "@/components/trips/travelers-form";
 import { TripForm } from "@/components/trips/trip-form";
 import { getEnv } from "@/lib/env";
 import { getDb } from "@/server/db/client";
 import { loadTrip } from "@/server/page-data";
 import { canEditTrip } from "@/server/permissions";
 import { listTripCoverCandidates, listTripCovers } from "@/server/services/media";
+import { listTravelerChoices } from "@/server/services/travelers";
 import { countTripEntries, getTripAuthorName } from "@/server/services/trips";
 
 export const metadata: Metadata = { title: "Modifier le voyage" };
@@ -38,6 +40,17 @@ export default async function EditTripPage({ params }: { params: Promise<{ tripS
           isVisible: trip.isVisible,
         }}
       />
+
+      <section id="travelers" aria-labelledby="travelers-title" className="mt-10 scroll-mt-4 border-t border-line pt-6">
+        <h2 id="travelers-title" className="mb-1 text-lg font-semibold">
+          Voyageurs
+        </h2>
+        <p className="mb-4 text-sm text-muted">
+          Les personnes qui participent au voyage : seules elles sont proposées pour être identifiées dans ses entrées. Si personne
+          n&apos;est coché, tous les comptes sont proposés.
+        </p>
+        <TravelersForm tripId={trip.id} choices={listTravelerChoices(getDb(), viewer, trip)} />
+      </section>
 
       <section id="cover" aria-labelledby="cover-title" className="mt-10 scroll-mt-4 border-t border-line pt-6">
         <h2 id="cover-title" className="mb-1 text-lg font-semibold">

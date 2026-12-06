@@ -6,6 +6,7 @@ import { canCreateEntry, canEditEntry, canEditTrip, canViewEntry, canViewTrip, c
 import { notifyEntryPublished, notifyNewlyTagged } from "./notifications";
 import { matchesFilters, type TripFilters } from "@/lib/trip-filters";
 import { ensureTags, isValidTagName, setEntryTags, tagsExist, tagsOfEntries, type Tag } from "./tags";
+import { tripTravelerIds } from "./travelers";
 import type { Trip } from "./trips";
 
 export type Entry = typeof entries.$inferSelect;
@@ -51,6 +52,7 @@ export type EntryIssue =
   | "location_required"
   | "people_required"
   | "invalid_people"
+  | "not_a_traveler"
   | "invalid_tags"
   | "invalid_tag_name";
 
@@ -160,15 +162,30 @@ export function getEntry(db: Db, actor: Actor, trip: Trip, entryId: number): Ent
   return { entry: row.entry, author: { id: row.entry.authorId, displayName: row.authorName }, people, tags };
 }
 
-/** Accounts that can be identified in an entry, for people allowed to write one. */
-export function listTaggableUsers(db: Db, actor: Actor): Person[] {
+/**
+ * Accounts that can be identified in an entry of this trip, for people allowed
+ * to write one: its travellers, or every active account when the trip has no
+ * list of travellers.
+ */
+export function listTaggableUsers(db: Db, actor: Actor, trip: Pick<Trip, "id">): Person[] {
   if (!canWriteEntries(actor)) return [];
+  const travelers = tripTravelerIds(db, trip.id);
   return db
     .select({ id: users.id, displayName: users.displayName })
     .from(users)
-    .where(eq(users.isActive, true))
+    .where(travelers.length > 0 ? and(eq(users.isActive, true), inArray(users.id, travelers)) : eq(users.isActive, true))
     .orderBy(asc(sql`lower(${users.displayName})`))
     .all();
+}
+
+/**
+ * With a list of travellers, only they can be identified; people identified
+ * before (removed from the list since) can stay.
+ */
+function outsideTravelers(db: Db, tripId: number, peopleIds: number[], alreadyIdentified: number[] = []): boolean {
+  const travelers = tripTravelerIds(db, tripId);
+  if (travelers.length === 0) return false;
+  return peopleIds.some((id) => !travelers.includes(id) && !alreadyIdentified.includes(id));
 }
 
 function isValidPoint(point: PointInput): boolean {
@@ -263,6 +280,7 @@ export function createEntry(
   const status: EntryStatus = intent === "publish" ? "published" : "draft";
   const issue = validate(db, input, status);
   if (issue) return { ok: false, reason: issue };
+  if (outsideTravelers(db, trip.id, input.peopleIds)) return { ok: false, reason: "not_a_traveler" };
 
   const entry = db.transaction((tx) => {
     const created = tx
@@ -315,6 +333,8 @@ export function updateEntry(
     intent === "publish" ? "published" : intent === "unpublish" ? "draft" : found.entry.status;
   const issue = validate(db, input, status);
   if (issue) return { ok: false, reason: issue };
+  const identified = db.select({ id: entryPeople.userId }).from(entryPeople).where(eq(entryPeople.entryId, entryId)).all().map((row) => row.id);
+  if (outsideTravelers(db, found.trip.id, input.peopleIds, identified)) return { ok: false, reason: "not_a_traveler" };
 
   const entry = db.transaction((tx) => {
     const updated = tx

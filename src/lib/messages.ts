@@ -36,6 +36,7 @@ export const messages = {
     invalid_dates: "Indiquez une date de début et une date de fin valides.",
     end_before_start: "La date de fin ne peut pas précéder la date de début.",
     cover_required: "Ajoutez d'abord une miniature au voyage (plus bas sur cette page) avant de le rendre visible.",
+    invalid_travelers: "Un des comptes choisis n'existe pas ou a été désactivé.",
   },
   entry: {
     forbidden: "Vous n'avez pas le droit de modifier cette entrée.",
@@ -49,6 +50,7 @@ export const messages = {
     location_required: "Un lieu (point A) est nécessaire pour qu'une entrée soit publiée.",
     people_required: "Identifiez au moins une personne pour qu'une entrée soit publiée.",
     invalid_people: "Une des personnes identifiées n'existe pas.",
+    not_a_traveler: "Seuls les voyageurs de ce voyage peuvent être identifiés dans ses entrées.",
     invalid_tags: "Un des tags choisis n'existe plus. Rechargez la page.",
     invalid_tag_name: "Un tag doit contenir entre 1 et 30 caractères, dont au moins une lettre ou un chiffre.",
   },

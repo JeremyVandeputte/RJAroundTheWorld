@@ -14,6 +14,7 @@ import { canEditEntry } from "@/server/permissions";
 import { listTaggableUsers, listTripMapEntries } from "@/server/services/entries";
 import { getEntryCoverId, listEntryMedia, listEntryPhotoPositions } from "@/server/services/media";
 import { listTags } from "@/server/services/tags";
+import { tripTravelerIds } from "@/server/services/travelers";
 
 export const metadata: Metadata = { title: "Modifier l'entrée" };
 
@@ -24,8 +25,9 @@ export default async function EditEntryPage({ params }: { params: Promise<{ trip
   const { entry, people } = detail;
   const env = getEnv();
 
-  // Keep already identified people selectable even if their account was deactivated since.
-  const taggable = listTaggableUsers(getDb(), viewer);
+  // Keep already identified people selectable even if their account was deactivated,
+  // or they were removed from the trip's travellers, since.
+  const taggable = listTaggableUsers(getDb(), viewer, trip);
   const options = [...taggable, ...people.filter((person) => !taggable.some((user) => user.id === person.id))];
 
   return (
@@ -47,6 +49,7 @@ export default async function EditEntryPage({ params }: { params: Promise<{ trip
         <EntryEditor
           tripId={trip.id}
           people={options}
+          peopleAreTravelers={tripTravelerIds(getDb(), trip.id).length > 0}
           tripPoints={listTripMapEntries(getDb(), viewer, trip).map((item) => item.pointA)}
           tags={listTags(getDb(), viewer)}
           entry={{ id: entry.id, status: entry.status }}
