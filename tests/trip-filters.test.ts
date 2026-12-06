@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { filtersToQuery, hasActiveFilters, matchesFilters, parseTripFilters } from "@/lib/trip-filters";
+import { filtersToQuery, hasActiveFilters, matchesFilters, parseTripFilters, toggleDay } from "@/lib/trip-filters";
 import type { Db } from "@/server/db/client";
 import type { Actor } from "@/server/permissions";
 import {
@@ -15,38 +15,50 @@ import { entryInput, insertCast, tripInput, makeTrip } from "./helpers/fixtures"
 import { createTestDb } from "./helpers/test-db";
 
 describe("reading filters from the address", () => {
-  it("reads a day and tags, in both forms", () => {
+  it("reads days and tags, in both forms", () => {
     expect(parseTripFilters({ jour: "2026-11-14", tags: "plage,randonnee" })).toEqual({
-      date: "2026-11-14",
+      dates: ["2026-11-14"],
       tagSlugs: ["plage", "randonnee"],
     });
-    expect(parseTripFilters({ tags: ["plage", "ville"] })).toEqual({ date: null, tagSlugs: ["plage", "ville"] });
-    expect(parseTripFilters({})).toEqual({ date: null, tagSlugs: [] });
+    // Several days: as written by the site, or as sent by the form without JavaScript; kept in order.
+    expect(parseTripFilters({ jour: "2026-11-20,2026-11-14" }).dates).toEqual(["2026-11-14", "2026-11-20"]);
+    expect(parseTripFilters({ jour: ["2026-11-20", "2026-11-14", "2026-11-14"] }).dates).toEqual(["2026-11-14", "2026-11-20"]);
+    expect(parseTripFilters({ tags: ["plage", "ville"] })).toEqual({ dates: [], tagSlugs: ["plage", "ville"] });
+    expect(parseTripFilters({})).toEqual({ dates: [], tagSlugs: [] });
   });
 
   it("ignores anything malformed", () => {
     expect(parseTripFilters({ jour: "2026-02-30", tags: "Plage,<script>, ,a--b,plage,plage" })).toEqual({
-      date: null,
+      dates: [],
       tagSlugs: ["plage"],
     });
-    expect(parseTripFilters({ jour: ["2026-11-14", "2026-11-15"] }).date).toBeNull();
+    expect(parseTripFilters({ jour: "2026-11-14,hier,2026-13-01" }).dates).toEqual(["2026-11-14"]);
     expect(parseTripFilters({ tags: Array.from({ length: 50 }, (_, i) => `t${i}`).join(",") }).tagSlugs).toHaveLength(20);
   });
 
   it("writes them back into the address", () => {
-    expect(filtersToQuery({ date: "2026-11-14", tagSlugs: ["plage", "ville"] })).toBe("?jour=2026-11-14&tags=plage%2Cville");
-    expect(filtersToQuery({ date: null, tagSlugs: [] })).toBe("");
-    expect(hasActiveFilters({ date: null, tagSlugs: [] })).toBe(false);
-    expect(hasActiveFilters({ date: null, tagSlugs: ["plage"] })).toBe(true);
+    expect(filtersToQuery({ dates: ["2026-11-14"], tagSlugs: ["plage", "ville"] })).toBe("?jour=2026-11-14&tags=plage%2Cville");
+    expect(filtersToQuery({ dates: ["2026-11-20", "2026-11-14"], tagSlugs: [] })).toBe("?jour=2026-11-14%2C2026-11-20");
+    expect(filtersToQuery({ dates: [], tagSlugs: [] })).toBe("");
+    expect(hasActiveFilters({ dates: [], tagSlugs: [] })).toBe(false);
+    expect(hasActiveFilters({ dates: [], tagSlugs: ["plage"] })).toBe(true);
   });
 
-  it("keeps an entry that has at least one of the tags, on the chosen day", () => {
+  it("keeps an entry that has at least one of the tags, on one of the chosen days", () => {
     const entry = { date: "2026-11-14", tagSlugs: ["plage", "baignade"] };
-    expect(matchesFilters({ date: null, tagSlugs: [] }, entry)).toBe(true);
-    expect(matchesFilters({ date: null, tagSlugs: ["ville", "plage"] }, entry)).toBe(true);
-    expect(matchesFilters({ date: null, tagSlugs: ["ville"] }, entry)).toBe(false);
-    expect(matchesFilters({ date: "2026-11-14", tagSlugs: ["plage"] }, entry)).toBe(true);
-    expect(matchesFilters({ date: "2026-11-15", tagSlugs: ["plage"] }, entry)).toBe(false);
+    expect(matchesFilters({ dates: [], tagSlugs: [] }, entry)).toBe(true);
+    expect(matchesFilters({ dates: [], tagSlugs: ["ville", "plage"] }, entry)).toBe(true);
+    expect(matchesFilters({ dates: [], tagSlugs: ["ville"] }, entry)).toBe(false);
+    expect(matchesFilters({ dates: ["2026-11-14"], tagSlugs: ["plage"] }, entry)).toBe(true);
+    expect(matchesFilters({ dates: ["2026-11-15"], tagSlugs: ["plage"] }, entry)).toBe(false);
+    expect(matchesFilters({ dates: ["2026-11-10", "2026-11-14"], tagSlugs: [] }, entry)).toBe(true);
+  });
+
+  it("adds a day, or removes it when it was already chosen", () => {
+    const none = { dates: [], tagSlugs: ["plage"] };
+    const two = toggleDay(toggleDay(none, "2026-11-20"), "2026-11-14");
+    expect(two).toEqual({ dates: ["2026-11-14", "2026-11-20"], tagSlugs: ["plage"] });
+    expect(toggleDay(two, "2026-11-20").dates).toEqual(["2026-11-14"]);
   });
 });
 
@@ -80,26 +92,29 @@ describe("filtering a trip", () => {
     add("Brouillon plage", "2026-11-16", ["plage"], "save");
   });
 
-  it("by day", () => {
-    expect(titles({ date: "2026-11-14", tagSlugs: [] }).sort()).toEqual(["Marché", "Pelée"]);
-    expect(titles({ date: "2026-11-12", tagSlugs: [] })).toEqual([]);
+  it("by day, or by several days", () => {
+    expect(titles({ dates: ["2026-11-14"], tagSlugs: [] }).sort()).toEqual(["Marché", "Pelée"]);
+    expect(titles({ dates: ["2026-11-12"], tagSlugs: [] })).toEqual([]);
+    // Days far apart: the ones in between are left out.
+    expect(titles({ dates: ["2026-11-11", "2026-11-15"], tagSlugs: [] })).toEqual(["Sans tag", "Salines"]);
+    expect(titles({ dates: ["2026-11-11", "2026-11-14"], tagSlugs: ["plage", "ville"] }).sort()).toEqual(["Marché", "Salines"]);
   });
 
   it("by one or several tags: at least one of them", () => {
-    expect(titles({ date: null, tagSlugs: ["plage"] })).toEqual(["Salines"]);
-    expect(titles({ date: null, tagSlugs: ["plage", "randonnee"] })).toEqual(["Pelée", "Salines"]);
-    expect(titles({ date: null, tagSlugs: ["inconnu"] })).toEqual([]);
+    expect(titles({ dates: [], tagSlugs: ["plage"] })).toEqual(["Salines"]);
+    expect(titles({ dates: [], tagSlugs: ["plage", "randonnee"] })).toEqual(["Pelée", "Salines"]);
+    expect(titles({ dates: [], tagSlugs: ["inconnu"] })).toEqual([]);
   });
 
   it("by day and tags together", () => {
-    expect(titles({ date: "2026-11-14", tagSlugs: ["ville", "plage"] })).toEqual(["Marché"]);
+    expect(titles({ dates: ["2026-11-14"], tagSlugs: ["ville", "plage"] })).toEqual(["Marché"]);
   });
 
   it("never brings back what the viewer cannot see", () => {
     // The draft is tagged "plage" but only its author sees it.
-    expect(titles({ date: null, tagSlugs: ["plage"] }, cast.publisher)).toEqual(["Brouillon plage", "Salines"]);
-    expect(titles({ date: null, tagSlugs: ["plage"] }, cast.guest)).toEqual(["Salines"]);
-    expect(titles({ date: null, tagSlugs: ["plage"] }, null)).toEqual([]);
+    expect(titles({ dates: [], tagSlugs: ["plage"] }, cast.publisher)).toEqual(["Brouillon plage", "Salines"]);
+    expect(titles({ dates: [], tagSlugs: ["plage"] }, cast.guest)).toEqual(["Salines"]);
+    expect(titles({ dates: [], tagSlugs: ["plage"] }, null)).toEqual([]);
   });
 
   it("offers only the days and tags actually used by visible entries", () => {
@@ -114,8 +129,8 @@ describe("filtering a trip", () => {
   it("applies to the trip map as well", () => {
     const onMap = (filters: Parameters<typeof listTripMapEntries>[3]) =>
       listTripMapEntries(db, cast.guest, trip, filters).map((entry) => entry.title).sort();
-    expect(onMap({ date: null, tagSlugs: [] })).toEqual(["Marché", "Pelée", "Salines", "Sans tag"]);
-    expect(onMap({ date: null, tagSlugs: ["plage", "ville"] })).toEqual(["Marché", "Salines"]);
-    expect(onMap({ date: "2026-11-14", tagSlugs: ["randonnee"] })).toEqual(["Pelée"]);
+    expect(onMap({ dates: [], tagSlugs: [] })).toEqual(["Marché", "Pelée", "Salines", "Sans tag"]);
+    expect(onMap({ dates: [], tagSlugs: ["plage", "ville"] })).toEqual(["Marché", "Salines"]);
+    expect(onMap({ dates: ["2026-11-14"], tagSlugs: ["randonnee"] })).toEqual(["Pelée"]);
   });
 });

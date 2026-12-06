@@ -55,7 +55,7 @@ describe("previous and next entries", () => {
     entry("publish", { title: "Plage 1", date: "2026-11-01", newTags: ["Baignade"] });
     const hike = entry("publish", { title: "Rando", date: "2026-11-02" });
     const beach = entry("publish", { title: "Plage 2", date: "2026-11-03", newTags: ["Baignade"] });
-    const filters = { date: null, tagSlugs: ["baignade"] };
+    const filters = { dates: [], tagSlugs: ["baignade"] };
 
     expect(titles(findEntryNeighbours(db, cast.guest, trip, beach.id, filters))).toEqual(["Plage 1", null]);
     expect(titles(findEntryNeighbours(db, cast.guest, trip, hike.id, filters))).toEqual(["Plage 1", "Plage 2"]);

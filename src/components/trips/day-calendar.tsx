@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { addMonths, formatMonth, monthOf, monthsBetween, monthWeeks } from "@/lib/calendar";
 import { formatDate } from "@/lib/dates";
@@ -8,8 +8,12 @@ import { formatDate } from "@/lib/dates";
 type DayCalendarProps = {
   /** Days that have at least one entry (any order). */
   days: string[];
-  selected: string | null;
-  onSelect: (day: string | null) => void;
+  /** Chosen days; empty for every day. */
+  selected: string[];
+  /** Adds a day, or removes it when it was chosen. */
+  onToggle: (day: string) => void;
+  /** "Tous les jours". */
+  onClear: () => void;
   /** Look of the "Tous les jours" button, shared with the tag buttons. */
   pillClassName: (isChecked: boolean) => string;
 };
@@ -29,10 +33,11 @@ const monthButton = "grid size-10 place-items-center rounded-full text-accent ho
 /**
  * The day filter as a calendar, one month at a time, from the month of the first
  * entry to the month of the last one. Days with entries are marked and can be
- * chosen; the others are greyed out. Radio buttons named "jour", so it also works
- * as a plain form without JavaScript (all months are then shown one under another).
+ * chosen, as many as wanted (touching a chosen day removes it); the others are
+ * greyed out. Checkboxes named "jour", so it also works as a plain form without
+ * JavaScript (all months are then shown one under another).
  */
-export function DayCalendar({ days, selected, onSelect, pillClassName }: DayCalendarProps) {
+export function DayCalendar({ days, selected, onToggle, onClear, pillClassName }: DayCalendarProps) {
   const sorted = [...new Set(days)].sort();
   const withEntries = new Set(sorted);
   const months = monthsBetween(monthOf(sorted[0]!), monthOf(sorted.at(-1)!));
@@ -41,21 +46,26 @@ export function DayCalendar({ days, selected, onSelect, pillClassName }: DayCale
     // The chosen day's month, or else the most recent one, as the journal starts with it.
     return month && months.includes(month) ? month : months.at(-1)!;
   };
-  const [shown, setShown] = useState(() => startMonth(selected));
+  const [shown, setShown] = useState(() => startMonth(selected.at(-1) ?? null));
   // Before JavaScript runs, every month is shown and there is nothing to page through.
   const [interactive, setInteractive] = useState(false);
   useEffect(() => setInteractive(true), []);
-  // A day chosen elsewhere (back button, link) brings its month.
+  // A day added elsewhere (back button, link) brings its month; choosing or
+  // removing days in the month on screen never moves it.
+  const previous = useRef(selected);
+  const selectedKey = selected.join(",");
   useEffect(() => {
-    if (selected) setShown(startMonth(selected));
-  }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+    const added = selected.filter((day) => !previous.current.includes(day));
+    previous.current = selected;
+    const outside = added.find((day) => monthOf(day) !== shown);
+    if (outside) setShown(startMonth(outside));
+  }, [selectedKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="mt-2 space-y-3">
-      <label className={pillClassName(selected === null)}>
-        <input type="radio" name="jour" value="" checked={selected === null} onChange={() => onSelect(null)} className="sr-only" />
+      <button type="button" onClick={onClear} aria-pressed={selected.length === 0} className={pillClassName(selected.length === 0)}>
         Tous les jours
-      </label>
+      </button>
 
       {months.map((month) => (
         <div key={month} hidden={interactive && month !== shown} className="max-w-sm">
@@ -93,7 +103,7 @@ export function DayCalendar({ days, selected, onSelect, pillClassName }: DayCale
                     </span>
                   );
                 }
-                const isChecked = selected === day;
+                const isChecked = selected.includes(day);
                 return (
                   <label
                     key={day}
@@ -102,18 +112,7 @@ export function DayCalendar({ days, selected, onSelect, pillClassName }: DayCale
                       isChecked ? "bg-accent text-white" : "bg-accent/10 text-accent hover:bg-accent/20"
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="jour"
-                      value={day}
-                      checked={isChecked}
-                      onChange={() => onSelect(day)}
-                      // Touching the chosen day again shows every day.
-                      onClick={() => {
-                        if (isChecked) onSelect(null);
-                      }}
-                      className="sr-only"
-                    />
+                    <input type="checkbox" name="jour" value={day} checked={isChecked} onChange={() => onToggle(day)} className="sr-only" />
                     <span className="sr-only">{formatDate(day)}</span>
                     <span aria-hidden="true">{number}</span>
                     <span aria-hidden="true" className={`absolute bottom-1 size-1 rounded-full ${isChecked ? "bg-white" : "bg-accent"}`} />

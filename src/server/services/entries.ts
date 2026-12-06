@@ -10,7 +10,7 @@ import type { Trip } from "./trips";
 
 export type Entry = typeof entries.$inferSelect;
 
-const NO_FILTERS: TripFilters = { date: null, tagSlugs: [] };
+const NO_FILTERS: TripFilters = { dates: [], tagSlugs: [] };
 export type Person = { id: number; displayName: string };
 
 export const ENTRY_TITLE_MAX_LENGTH = 150;

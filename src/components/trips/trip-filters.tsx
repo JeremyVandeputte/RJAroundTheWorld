@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ChevronDownIcon, CloseIcon, FilterIcon } from "@/components/ui/icons";
 import { formatDate, formatShortDate } from "@/lib/dates";
-import { filtersToQuery, hasActiveFilters, type TripFilters } from "@/lib/trip-filters";
+import { filtersToQuery, hasActiveFilters, toggleDay, type TripFilters } from "@/lib/trip-filters";
 import { DayCalendar } from "./day-calendar";
 
 type TripFiltersFormProps = {
@@ -41,7 +41,7 @@ export function TripFiltersForm({ basePath, days, tags, filters }: TripFiltersFo
   if (days.length === 0 && tags.length === 0) return null;
 
   const active = hasActiveFilters(current);
-  const count = (current.date ? 1 : 0) + current.tagSlugs.length;
+  const count = current.dates.length + current.tagSlugs.length;
   const tagName = (slug: string) => tags.find((tag) => tag.slug === slug)?.name ?? slug;
 
   function apply(next: TripFilters) {
@@ -88,11 +88,13 @@ export function TripFiltersForm({ basePath, days, tags, filters }: TripFiltersFo
           {days.length > 0 ? (
             // min-w-0: a fieldset is as wide as its content by default, which widened the page.
             <fieldset className="min-w-0">
-              <legend className="text-sm font-medium">Jour</legend>
+              <legend className="text-sm font-medium">Jours</legend>
+              <p className="text-sm text-muted">Touchez un ou plusieurs jours ; touchez-le de nouveau pour le retirer.</p>
               <DayCalendar
                 days={days}
-                selected={current.date}
-                onSelect={(date) => apply({ ...current, date })}
+                selected={current.dates}
+                onToggle={(day) => apply(toggleDay(current, day))}
+                onClear={() => apply({ ...current, dates: [] })}
                 pillClassName={(isChecked) => `${pill} ${isChecked ? pillOn : pillOff}`}
               />
             </fieldset>
@@ -134,13 +136,13 @@ export function TripFiltersForm({ basePath, days, tags, filters }: TripFiltersFo
 
       {active ? (
         <ul aria-label="Filtres actifs" className="flex flex-wrap items-center gap-2">
-          {current.date ? (
-            <li>
-              <ActiveChip href={without({ ...current, date: null })} label={`Retirer le filtre ${formatDate(current.date)}`} onRemove={() => apply({ ...current, date: null })}>
-                {formatShortDate(current.date)}
+          {current.dates.map((day) => (
+            <li key={day}>
+              <ActiveChip href={without(toggleDay(current, day))} label={`Retirer le jour ${formatDate(day)}`} onRemove={() => apply(toggleDay(current, day))}>
+                {formatShortDate(day)}
               </ActiveChip>
             </li>
-          ) : null}
+          ))}
           {current.tagSlugs.map((slug) => (
             <li key={slug}>
               <ActiveChip
@@ -156,7 +158,7 @@ export function TripFiltersForm({ basePath, days, tags, filters }: TripFiltersFo
             <Link
               href={basePath}
               scroll={false}
-              onClick={() => setCurrent({ date: null, tagSlugs: [] })}
+              onClick={() => setCurrent({ dates: [], tagSlugs: [] })}
               className="inline-flex min-h-9 items-center px-1 text-sm text-accent underline-offset-4 hover:underline"
             >
               Tout effacer
